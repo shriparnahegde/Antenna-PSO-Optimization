@@ -1,0 +1,40 @@
+The proposed workflow comprises five stages: (i) Array modeling of two planar microstrip patch geometries—square and rectangular— targeted at 24 GHz with wavelength-aware spacing (ii) Failure simulation by programmatically removing all boundary (outer-ring) elements to emulate edge-element faults (iii) Directivity evaluation using a normalized array-factor formulation in azimuth  (iv) PSO-based optimization that reconfigures the complex excitation weights (amplitude and phase) of the remaining active elements to restore directivity and (v) frequency-domain analysis assessing S12 trends across 22–26 GHz to study spacing and geometry effects. The end-to-end pipeline is implemented in MATLAB and executed uniformly for both geometries to ensure fair comparison among the original, failed, and optimized states. Fig. 1 summarizes the process flow from parameter inputs through array-factor computation, fault modeling, optimization, and performance assessment, while Section D  details the PSO loop and fitness evaluation used to drive directivity recovery. 
+	The methodology adopted in this work follows a structured pipeline, beginning with the definition of operating parameters such as frequency, wavelength, element spacing, and array size. Based on these inputs, both square and rectangular array geometries are generated, and their corresponding array factors are computed. To assess fault tolerance, failures are simulated by removing all outer elements, and the resulting degradation is quantified through directivity evaluation. A Particle Swarm Optimization (PSO) routine is then applied to reconfigure the excitation amplitudes and phases of the remaining active elements, with the goal of restoring the original array performance. The complete workflow is summarized in Fig. 1 below .
+ 
+Fig 1 Workflow of the proposed methodology for array performance analysis and optimization.
+
+A. Array Modeling
+The study considers two planar microstrip patch array configurations, namely a square array and a rectangular array, both designed for operation at 24 GHz. The operating wavelength is given by
+λ=c/f  , k=  2π/λ                          (1)
+where c is the speed of light, f is the operating frequency, and k is the wave number. The element coordinates are defined by the inter-element spacing (dx,dy) in the x and y directions, respectively. For the square geometry, dx = dy = 0.5λ, while the rectangular geometry uses non-uniform spacing with       dx ≠ dy.
+The array factor (AF) in the azimuth plane (θ = π/2) is expressed as
+AF(ϕ)= ∑_(n=1)^N▒e^(jk(x_n  cos⁡〖ϕ+ y_n  sin⁡〖ϕ)〗 〗 )         (2)
+where (xn,yn) are the coordinates of the n-th element and N is the total number of elements. For three-dimensional characterization, the AF is computed over both elevation and azimuth angles:
+AF( θ,ϕ)= ∑_(n=1)^N▒e^(jk(x_n u_x+y_n u_y))      (3)
+with ux = sin θ cos ϕ  and uy = sin θ sin ϕ. Normalization is applied to facilitate directivity comparison between different configurations.
+B. Failure Simulation
+To investigate the resilience of the array under practical conditions, failures are simulated by removing all outer elements of the array aperture. This reflects real-world scenarios such as manufacturing defects, feed network faults, or environmental damage, where boundary elements are most susceptible to loss. Mathematically, an element at coordinate (x_n,y_n) is classified as failed if it lies on the boundary of the array,the remaining active elements constitute the reduced array aperture, and the array factor is recomputed accordingly. This selective removal introduces aperture discontinuity, leading to reduced directivity and the appearance of undesired sidelobes. The degraded response serves as the baseline for subsequent optimization using PSO.
+C. Directivity Evaluation
+Directivity is used as the primary performance metric to quantify radiation enhancement and compare the original, failed, and optimized arrays. The array factor is first normalized as
+〖AF〗_n (ϕ)=  (AF(ϕ))/(max⁡(AFϕ)))          (4)
+Ensuring that comparisons across different geometries remain independent of absolute amplitude scaling. The directivity in the azimuth plane is then evaluated as
+D=  2π/(∫_(-π)^π▒〖|〖AF〗_n (ϕ〗)|^2 dϕ)            (5)
+Expressed in decibels:
+D_db=10〖log〗_10 (D)          (6)
+This formulation captures the concentration of radiated power in the main beam relative to an isotropic reference. The metric is computed for the full array, the failed array, and the optimized array, enabling quantitative assessment of performance degradation due to element loss and the degree of recovery achieved through PSO. 
+D. PSO-Based Optimization
+To restore the radiation performance of the degraded array, Particle Swarm Optimization (PSO) is employed to reconfigure the excitation amplitudes and phases of the remaining active elements. In this framework, each particle in the swarm encodes a candidate solution vector
+w={ a_1 e^(jϕ_1 ), a_2 e^(jϕ_2 ),….,a_M e^(jϕ_M )}          (7)
+where M is the number of active elements, a_m  denotes the amplitude, and ϕ_m the phase of the m-th element. The objective is to maximize array directivity, formulated as a fitness function:
+f(w)=  1/(D(w))           (8)
+where D(w) is the directivity corresponding to the candidate weight vector. Minimizing f(w) is therefore equivalent to maximizing directivity.
+Particle updates follow the standard PSO iterative rules:
+v_i (t+1)= ωv_i (t)+c_1 r_(1 ) (p_i-x_i (t))+c_2 r_2 (g-x_i (t))       
+x_i (t+1)= x_i (t)+v_i (t+1)                               (9)
+where v_(i )  and x_(i )   are the velocity and position of the i-th particle, ω is the inertia weight, c_(1 )and c_2   are acceleration coefficients, r_(1 )  and r_2  are random numbers in [0,1], p_(i ) is the personal best, and g is the global best solution. Through successive iterations, particles converge toward an excitation configuration that maximizes directivity. The complete optimization process, from initialization to convergence, is illustrated in Fig. 2, which presents the PSO flowchart implemented in this work.
+ 
+Fig 2 Flowchart of the PSO-based optimization process for restoring array directivity.
+The Fig. 2  flowchart of the Particle Swarm Optimization (PSO) routine applied to restore array directivity. Each particle encodes amplitude and phase excitations of the active elements. The algorithm evaluates directivity, updates personal and global bests, and iteratively adjusts velocities and positions until convergence, yielding the optimized weight distribution.
+E. Frequency-Domain Analysis
+In addition to spatial pattern characterization, the frequency response of the array is examined to assess stability across the operating band. The array factor is evaluated over a frequency sweep from 22 GHz to 26 GHz, with inter-element spacing scaled relative to the instantaneous wavelength. For each frequency point, the normalized response is computed in both the broadside direction ( ϕ = 0^°) and its orthogonal direction (ϕ = 0^°).
+	This analysis highlights how variations in element spacing influence the bandwidth and radiation consistency of the square and rectangular configurations. Arrays with smaller spacing demonstrate more uniform behavior across frequency, whereas larger spacing introduces pattern distortions and sideband effects. The comparison across original, failed, and PSO-optimized cases provides insight into how fault recovery impacts frequency-domain stability.

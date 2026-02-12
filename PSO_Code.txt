@@ -1,0 +1,515 @@
+clc;
+clear;
+close all;
+
+% === Frequency Parameters ===
+f = 24.0e9; % for 2.4 GHz
+c = 3e8;
+lambda = c / f;        % Wavelength (in meters)
+k = 2*pi / lambda;     % Wave number
+
+% === Array Size and Spacing (in meters) ===
+numRows = 5;
+numCols = 5;
+dx = 0.5 * lambda;     % Square and Hex: 0.5λ spacing
+dy = 0.5 * lambda;
+
+% === Array Geometries ===
+% Square
+[x_sq, y_sq] = meshgrid(0:dx:(numCols-1)*dx, 0:dy:(numRows-1)*dy);
+x_sq = x_sq(:); y_sq = y_sq(:);
+
+% Rectangular (different dx, dy)
+dx_rect = 0.7 * lambda; dy_rect = 0.5 * lambda;
+[x_rect, y_rect] = meshgrid(0:dx_rect:(numCols-1)*dx_rect, 0:dy_rect:(numRows-1)*dy_rect);
+x_rect = x_rect(:); y_rect = y_rect(:);
+
+% === Continue with all other code ===
+% No other changes needed since all geometry and calculations are now wavelength-aware.
+
+% === Array Geometries ===
+
+% Square
+[x_sq, y_sq] = meshgrid(0:dx:(numCols-1)*dx, 0:dy:(numRows-1)*dy);
+x_sq = x_sq(:); y_sq = y_sq(:);
+
+% Rectangular
+dx_rect = 0.6; dy_rect = 0.4;
+[x_rect, y_rect] = meshgrid(0:dx_rect:(numCols-1)*dx_rect, 0:dy_rect:(numRows-1)*dy_rect);
+x_rect = x_rect(:); y_rect = y_rect(:);
+
+% Hexagonal
+%x_hex = []; y_hex = [];
+%for row = 0:numRows-1
+    %for col = 0:numCols-1
+        %x = col * dx;
+       % y = row * dy * sqrt(3)/2;
+      %  if mod(row,2)==1
+     %       x = x + dx/2;
+    %    end
+   %     x_hex = [x_hex; x];
+  %      y_hex = [y_hex; y];
+ %   end
+%end
+
+% === Display Array Layout ===
+figure;
+subplot(1,3,1);
+scatter(x_sq, y_sq, 'filled'); title('Square'); axis equal; grid on;
+xlabel('x (\lambda)'); ylabel('y (\lambda)');
+
+subplot(1,3,2);
+scatter(x_rect, y_rect, 'filled'); title('Rectangular'); axis equal; grid on;
+xlabel('x (\lambda)'); ylabel('y (\lambda)');
+
+%subplot(1,3,3);
+%scatter(x_hex, y_hex, 'filled'); title('Hexagonal'); axis equal; grid on;
+%xlabel('x (\lambda)'); ylabel('y (\lambda)');
+
+% === Azimuth Plane (theta = pi/2) ===
+phi = linspace(-pi, pi, 1000); 
+theta = pi/2;
+
+computeAF = @(x,y,phi,k) abs(sum(exp(1j * k * (x * cos(phi) + y * sin(phi))), 1));
+
+AF_sq = computeAF(x_sq, y_sq, phi, k); AF_sq = AF_sq / max(AF_sq);
+AF_rect = computeAF(x_rect, y_rect, phi, k); AF_rect = AF_rect / max(AF_rect);
+%AF_hex = computeAF(x_hex, y_hex, phi, k); AF_hex = AF_hex / max(AF_hex);
+
+%figure;
+%polarplot(phi, AF_sq, 'b', 'LineWidth', 2); title('Azimuth Pattern - Square');
+
+%figure;
+%polarplot(phi, AF_rect, 'r', 'LineWidth', 2); title('Azimuth Pattern - Rectangular');
+
+%figure;
+%polarplot(phi, AF_hex, 'g', 'LineWidth', 2); title('Azimuth Pattern - Hexagonal');
+
+% === Elevation Scan (3D Array Pattern) ===
+theta_vals = linspace(0, pi, 180);       % Elevation: 0 to 180 deg
+phi_vals = linspace(-pi, pi, 360);       % Azimuth: -180 to 180 deg
+[THETA, PHI] = meshgrid(theta_vals, phi_vals);  % Create angular grid
+
+% Direction vectors
+ux = sin(THETA) .* cos(PHI);
+uy = sin(THETA) .* sin(PHI);
+
+% Compute AF for each geometry
+AF3D = @(x, y) abs(reshape(sum(exp(1j * k * (x .* ux(:)' + y .* uy(:)')), 1), size(THETA)));
+
+AF_sq_3D = AF3D(x_sq, y_sq);
+AF_sq_3D = AF_sq_3D / max(AF_sq_3D(:));
+
+AF_rect_3D = AF3D(x_rect, y_rect);
+AF_rect_3D = AF_rect_3D / max(AF_rect_3D(:));
+
+%AF_hex_3D = AF3D(x_hex, y_hex);
+%AF_hex_3D = AF_hex_3D / max(AF_hex_3D(:));
+
+% Convert to degrees
+theta_deg = rad2deg(theta_vals);
+phi_deg = rad2deg(phi_vals);
+
+% === Plot 3D Array Pattern ===
+%figure;
+%surf(phi_deg, theta_deg, AF_sq_3D.', 'EdgeColor', 'none');
+%xlabel('Azimuth \phi (deg)'); ylabel('Elevation \theta (deg)');
+%zlabel('Normalized AF'); title('3D Pattern - Square Array');
+%view(2); colorbar; shading interp;
+
+%figure;
+%surf(phi_deg, theta_deg, AF_rect_3D.', 'EdgeColor', 'none');
+%xlabel('Azimuth \phi (deg)'); ylabel('Elevation \theta (deg)');
+%zlabel('Normalized AF'); title('3D Pattern - Rectangular Array');
+%view(2); colorbar; shading interp;
+
+%figure;
+%surf(phi_deg, theta_deg, AF_hex_3D.', 'EdgeColor', 'none');
+%xlabel('Azimuth \phi (deg)'); ylabel('Elevation \theta (deg)');
+%zlabel('Normalized AF'); title('3D Pattern - Hexagonal Array');
+%view(2); colorbar; shading interp;
+
+% === Optional: Use 3D spherical visualization
+% [X, Y, Z] = sph2cart(PHI, pi/2 - THETA, AF_sq_3D);
+% figure; surf(X, Y, Z); axis equal; shading interp;
+
+
+%% === FAILURE SIMULATION: REMOVE OUTER ELEMENTS ===
+remove_outer = @(x, y) ...
+    ~((x == min(x)) | (x == max(x)) | (y == min(y)) | (y == max(y)));
+
+% Square
+idx_valid_sq = remove_outer(x_sq, y_sq);
+x_sq_f = x_sq(idx_valid_sq);
+y_sq_f = y_sq(idx_valid_sq);
+
+% Rectangular
+idx_valid_rect = remove_outer(x_rect, y_rect);
+x_rect_f = x_rect(idx_valid_rect);
+y_rect_f = y_rect(idx_valid_rect);
+
+% Hexagonal
+%tol = 1e-6;
+%min_x = min(x_hex); max_x = max(x_hex);
+%min_y = min(y_hex); max_y = max(y_hex);
+%idx_valid_hex = ~((abs(x_hex - min_x) < tol) | ...
+ %                 (abs(x_hex - max_x) < tol) | ...
+  %                (abs(y_hex - min_y) < tol) | ...
+   %               (abs(y_hex - max_y) < tol));
+%x_hex_f = x_hex(idx_valid_hex);
+%y_hex_f = y_hex(idx_valid_hex);
+
+%% === PLOT ELEMENT FAILURE (COLOR-CODED) ===
+figure;
+subplot(1,2,1);
+scatter(x_sq(~idx_valid_sq), y_sq(~idx_valid_sq), 100, 'r', 'filled'); hold on;  % failed
+scatter(x_sq(idx_valid_sq), y_sq(idx_valid_sq), 100, 'b', 'filled');             % active
+title('Square Array (Failure Visualization)');
+xlabel('x (\lambda)'); ylabel('y (\lambda)');
+legend('Failed Elements', 'Active Elements');
+axis equal; grid on;
+
+subplot(1,2,2);
+scatter(x_rect(~idx_valid_rect), y_rect(~idx_valid_rect), 100, 'r', 'filled'); hold on;  % failed
+scatter(x_rect(idx_valid_rect), y_rect(idx_valid_rect), 100, 'b', 'filled');             % active
+title('Rectangular Array (Failure Visualization)');
+xlabel('x (\lambda)'); ylabel('y (\lambda)');
+legend('Failed Elements', 'Active Elements');
+axis equal; grid on;
+
+
+%% === RECOMPUTE AF WITH FAILED OUTER ELEMENTS ===
+AF_sq_3D_f = AF3D(x_sq_f, y_sq_f);
+AF_sq_3D_f = AF_sq_3D_f / max(AF_sq_3D_f(:));
+
+AF_rect_3D_f = AF3D(x_rect_f, y_rect_f);
+AF_rect_3D_f = AF_rect_3D_f / max(AF_rect_3D_f(:));
+
+%AF_hex_3D_f = AF3D(x_hex_f, y_hex_f);
+%AF_hex_3D_f = AF_hex_3D_f / max(AF_hex_3D_f(:));
+
+%% === PLOT FAILED ARRAY PATTERNS ===
+%figure;
+%surf(phi_deg, theta_deg, AF_sq_3D_f.', 'EdgeColor', 'none');
+%xlabel('Azimuth \phi (deg)'); ylabel('Elevation \theta (deg)');
+%zlabel('Normalized AF'); title('3D Pattern - Square (Outer Elements Failed)');
+%view(2); colorbar; shading interp;
+
+%figure;
+%surf(phi_deg, theta_deg, AF_rect_3D_f.', 'EdgeColor', 'none');
+%xlabel('Azimuth \phi (deg)'); ylabel('Elevation \theta (deg)');
+%zlabel('Normalized AF'); title('3D Pattern - Rectangular (Outer Elements Failed)');
+%view(2); colorbar; shading interp;
+
+%figure;
+%surf(phi_deg, theta_deg, AF_hex_3D_f.', 'EdgeColor', 'none');
+%xlabel('Azimuth \phi (deg)'); ylabel('Elevation \theta (deg)');
+%zlabel('Normalized AF'); title('3D Pattern - Hexagonal (Outer Elements Failed)');
+%view(2); colorbar; shading interp;
+
+
+% === DIRECTIVITY CALCULATIONS ===
+
+% Full array (original)
+AF_sq_norm = AF_sq / max(AF_sq);
+D_full = 2*pi / trapz(phi, AF_sq_norm.^2);
+D_full_dB = 10*log10(D_full);
+
+% After failure
+AF_failed = computeAF(x_sq_f, y_sq_f, phi, k);
+AF_failed = AF_failed / max(AF_failed);
+D_failed = 2*pi / trapz(phi, AF_failed.^2);
+D_failed_dB = 10*log10(D_failed);
+
+% === PRINT DIRECTIVITY RESULTS ===
+fprintf('\n--- Directivity Report (Azimuth) ---\n');
+fprintf('Original (Full Array)  : %.2f dB\n', D_full_dB);
+fprintf('After Failure          : %.2f dB\n', D_failed_dB);
+
+%% === OPTIMIZATION USING PSO TO RESTORE DIRECTIVITY ===
+
+% === Helper Functions ===
+function Dinv = computeFitness(w, x, y, k, phi)
+    N = length(x);
+    amp = w(1:N);
+    phs = w(N+1:end);
+    weights = amp .* exp(1j*phs);
+    AF = computeAF_weighted(x, y, phi, k, weights);
+    AF = AF / max(AF);
+    D = 2*pi / trapz(phi, AF.^2);
+    Dinv = 1/D;  % Inverse to minimize
+end
+
+function AF = computeAF_weighted(x, y, phi, k, weights)
+    AF = zeros(1, length(phi));
+    for n = 1:length(weights)
+        AF = AF + weights(n) * exp(1j * k * (x(n)*cos(phi) + y(n)*sin(phi)));
+    end
+    AF = abs(AF);
+end
+
+% === PSO Setup ===
+num_particles = 50;
+num_iterations = 200;
+num_elements = length(x_sq_f);
+dim = 2 * num_elements;  % [amplitude, phase] for each element
+
+% Bounds
+lb = [zeros(1,num_elements), -pi*ones(1,num_elements)];
+ub = [ones(1,num_elements),  pi*ones(1,num_elements)];
+
+% Fitness function handle
+fitnessFunc = @(w) computeFitness(w, x_sq_f, y_sq_f, k, phi);
+
+% Initialization
+swarm = rand(num_particles, dim) .* (ub - lb) + lb;
+v = zeros(size(swarm));
+pbest = swarm;
+pbest_val = zeros(num_particles, 1);
+for i = 1:num_particles
+    pbest_val(i) = fitnessFunc(pbest(i,:));
+end
+
+[gbest_val, gbest_idx] = min(pbest_val);
+gbest = pbest(gbest_idx, :);
+
+% PSO parameters
+w_inertia = 0.7; c1 = 1.5; c2 = 1.5;
+
+% === PSO Iterations ===
+for iter = 1:num_iterations
+    for i = 1:num_particles
+        r1 = rand(1, dim);
+        r2 = rand(1, dim);
+        v(i,:) = w_inertia * v(i,:) ...
+               + c1 * r1 .* (pbest(i,:) - swarm(i,:)) ...
+               + c2 * r2 .* (gbest - swarm(i,:));
+        swarm(i,:) = swarm(i,:) + v(i,:);
+        swarm(i,:) = max(min(swarm(i,:), ub), lb);  % Apply bounds
+        
+        val = fitnessFunc(swarm(i,:));
+
+        if val < pbest_val(i)
+            pbest(i,:) = swarm(i,:);
+            pbest_val(i) = val;
+        end
+        if val < gbest_val
+            gbest = swarm(i,:);
+            gbest_val = val;
+        end
+    end
+    fprintf("Iteration %d: Best directivity = %.2f dB\n", ...
+        iter, -10*log10(gbest_val));
+end
+
+% === Apply Optimal Weights ===
+amp_opt = gbest(1:num_elements);
+phase_opt = gbest(num_elements+1:end);
+weights = amp_opt .* exp(1j * phase_opt);
+
+AF_opt = computeAF_weighted(x_sq_f, y_sq_f, phi, k, weights);
+AF_opt = AF_opt / max(AF_opt);
+D_restored = 2*pi / trapz(phi, AF_opt.^2);
+D_restored_dB = 10*log10(D_restored);
+
+fprintf('After PSO Optimization : %.2f dB\n', D_restored_dB);
+
+% === Plot Comparison ===
+%figure;
+%polarplot(phi, AF_sq, 'b', 'LineWidth', 1.5); hold on;
+%polarplot(phi, AF_failed, 'r--', 'LineWidth', 1.5);
+%polarplot(phi, AF_opt, 'g-.', 'LineWidth', 1.5);
+%legend('Original', 'Failed', 'Restored (PSO)');
+%title('Azimuth Pattern Comparison (Square Array)');
+
+
+%% of the recatangle
+fprintf('\n--- PSO Optimization for Rectangular Array ---\n');
+
+% === PSO Setup for Rectangular Array ===
+num_elements_rect = length(x_rect_f);
+dim_rect = 2 * num_elements_rect;  % [amplitude, phase] for each element
+
+% Bounds
+lb_rect = [zeros(1,num_elements_rect), -pi*ones(1,num_elements_rect)];
+ub_rect = [ones(1,num_elements_rect),  pi*ones(1,num_elements_rect)];
+
+% Fitness function for rectangular array
+fitnessFunc_rect = @(w) computeFitness(w, x_rect_f, y_rect_f, k, phi);
+
+% Initialization
+swarm_rect = rand(num_particles, dim_rect) .* (ub_rect - lb_rect) + lb_rect;
+v_rect = zeros(size(swarm_rect));
+pbest_rect = swarm_rect;
+pbest_val_rect = zeros(num_particles, 1);
+for i = 1:num_particles
+    pbest_val_rect(i) = fitnessFunc_rect(pbest_rect(i,:));
+end
+
+[gbest_val_rect, gbest_idx_rect] = min(pbest_val_rect);
+gbest_rect = pbest_rect(gbest_idx_rect, :);
+
+% PSO parameters (same as before)
+for iter = 1:num_iterations
+    for i = 1:num_particles
+        r1 = rand(1, dim_rect);
+        r2 = rand(1, dim_rect);
+        v_rect(i,:) = w_inertia * v_rect(i,:) ...
+                    + c1 * r1 .* (pbest_rect(i,:) - swarm_rect(i,:)) ...
+                    + c2 * r2 .* (gbest_rect - swarm_rect(i,:));
+        swarm_rect(i,:) = swarm_rect(i,:) + v_rect(i,:);
+        swarm_rect(i,:) = max(min(swarm_rect(i,:), ub_rect), lb_rect);
+
+        val = fitnessFunc_rect(swarm_rect(i,:));
+        if val < pbest_val_rect(i)
+            pbest_rect(i,:) = swarm_rect(i,:);
+            pbest_val_rect(i) = val;
+        end
+        if val < gbest_val_rect
+            gbest_rect = swarm_rect(i,:);
+            gbest_val_rect = val;
+        end
+    end
+    fprintf("Iteration %d: Best directivity = %.2f dB\n", ...
+        iter, -10*log10(gbest_val_rect));
+end
+
+% === Apply Optimal Weights to Rectangular ===
+amp_opt_rect = gbest_rect(1:num_elements_rect);
+phase_opt_rect = gbest_rect(num_elements_rect+1:end);
+weights_rect = amp_opt_rect .* exp(1j * phase_opt_rect);
+
+AF_opt_rect = computeAF_weighted(x_rect_f, y_rect_f, phi, k, weights_rect);
+AF_opt_rect = AF_opt_rect / max(AF_opt_rect);
+D_restored_rect = 2*pi / trapz(phi, AF_opt_rect.^2);
+D_restored_rect_dB = 10*log10(D_restored_rect);
+
+fprintf('After PSO Optimization (Rectangular): %.2f dB\n', D_restored_rect_dB);
+
+% === Plot Comparison ===
+%figure;
+%polarplot(phi, AF_rect, 'b', 'LineWidth', 1.5); hold on;
+%polarplot(phi, computeAF(x_rect_f, y_rect_f, phi, k), 'r--', 'LineWidth', 1.5);
+%polarplot(phi, AF_opt_rect, 'g-.', 'LineWidth', 1.5);
+%legend('Original', 'Failed', 'Restored (PSO)');
+%title('Azimuth Pattern Comparison (Rectangular Array)');
+
+% === DIRECTIVITY CALCULATIONS for Rectangular Array ===
+
+% 1. Original (Full Rectangular Array)
+AF_rect_norm = AF_rect / max(AF_rect);
+D_full_rect = 2*pi / trapz(phi, AF_rect_norm.^2);
+D_full_rect_dB = 10*log10(D_full_rect);
+
+% 2. After Failure (Outer Elements Removed)
+AF_failed_rect = computeAF(x_rect_f, y_rect_f, phi, k);
+AF_failed_rect = AF_failed_rect / max(AF_failed_rect);
+D_failed_rect = 2*pi / trapz(phi, AF_failed_rect.^2);
+D_failed_rect_dB = 10*log10(D_failed_rect);
+
+% 3. After PSO Optimization (Restored)
+AF_opt_rect = computeAF_weighted(x_rect_f, y_rect_f, phi, k, weights_rect);
+AF_opt_rect = AF_opt_rect / max(AF_opt_rect);
+D_restored_rect = 2*pi / trapz(phi, AF_opt_rect.^2);
+D_restored_rect_dB = 10*log10(D_restored_rect);
+
+% === Print Directivity Results ===
+fprintf('\n--- Directivity Report (Rectangular Array - Azimuth) ---\n');
+fprintf('Original (Full Array)      : %.2f dB\n', D_full_rect_dB);
+fprintf('After Failure              : %.2f dB\n', D_failed_rect_dB);
+fprintf('After PSO Optimization     : %.2f dB\n', D_restored_rect_dB);
+
+
+%% ================== S11/S12 vs Frequency ==================
+
+
+% === Frequency Sweep ===
+fGHz = linspace(22, 26, 200);  % GHz
+f = fGHz * 1e9;                % Hz
+c = 3e8;
+lambda_all = c ./ f;
+k_all = 2 * pi ./ lambda_all;
+
+% === Array Parameters ===
+numRows = 5; numCols = 5;
+dx_vals = [0.3, 0.7];        % normalized dx (w.r.t λ)
+dy_fixed_factor = 0.5;       % dy = 0.5λ for rectangular
+
+% === Observation angles ===
+phi_S11 = 0;         % Broadside direction
+phi_S12 = pi/2;      % Orthogonal (proxy for S12)
+
+% Function for AF at a specific direction
+computeAF_dir = @(x,y,k,phi) abs(sum(exp(1j * k * (x * cos(phi) + y * sin(phi)))));
+
+% Preallocate
+S11_sq_all = zeros(length(dx_vals), length(f));
+S12_sq_all = zeros(length(dx_vals), length(f));
+S11_rect_all = zeros(length(dx_vals), length(f));
+S12_rect_all = zeros(length(dx_vals), length(f));
+
+% === Loop over dx and frequencies ===
+for i = 1:length(dx_vals)
+    dx_factor = dx_vals(i);
+
+    for j = 1:length(f)
+        lambda = lambda_all(j);
+        k = k_all(j);
+
+        dx = dx_factor * lambda;
+        dy_sq = dx;
+        dy_rect = dy_fixed_factor * lambda;
+
+        %% --- Square Geometry (dy = dx) ---
+        [x_sq, y_sq] = meshgrid(0:dx:(numCols-1)*dx, 0:dy_sq:(numRows-1)*dy_sq);
+        x_sq = x_sq(:); y_sq = y_sq(:);
+
+        AF_s11 = computeAF_dir(x_sq, y_sq, k, phi_S11);
+        AF_s12 = computeAF_dir(x_sq, y_sq, k, phi_S12);
+
+        S11_sq_all(i,j) = 20 * log10(AF_s11 / max(AF_s11));
+        S12_sq_all(i,j) = 20 * log10(AF_s12 / max(AF_s11));
+
+        %% --- Rectangular Geometry (dy = 0.5λ) ---
+        [x_rect, y_rect] = meshgrid(0:dx:(numCols-1)*dx, 0:dy_rect:(numRows-1)*dy_rect);
+        x_rect = x_rect(:); y_rect = y_rect(:);
+
+        AF_s11_r = computeAF_dir(x_rect, y_rect, k, phi_S11);
+        AF_s12_r = computeAF_dir(x_rect, y_rect, k, phi_S12);
+
+        S11_rect_all(i,j) = 20 * log10(AF_s11_r / max(AF_s11_r));
+        S12_rect_all(i,j) = 20 * log10(AF_s12_r / max(AF_s11_r));
+    end
+end
+
+%% === Plot S11 for Square ===
+figure;
+plot(fGHz, S11_sq_all(1,:), 'b-', 'LineWidth', 2); hold on;
+plot(fGHz, S11_sq_all(2,:), 'r--', 'LineWidth', 2);
+xlabel('Frequency (GHz)'); ylabel('S_{11} (dB)');
+title('S_{11} vs Frequency for Square Array');
+legend('dx = 0.3\lambda', 'dx = 0.7\lambda'); grid on;
+
+%% === Plot S11 for Rectangular ===
+figure;
+plot(fGHz, S11_rect_all(1,:), 'b-', 'LineWidth', 2); hold on;
+plot(fGHz, S11_rect_all(2,:), 'r--', 'LineWidth', 2);
+xlabel('Frequency (GHz)'); ylabel('S_{11} (dB)');
+title('S_{11} vs Frequency for Rectangular Array');
+legend('dx = 0.3\lambda', 'dx = 0.7\lambda'); grid on;
+
+%% === Plot S12 for Square ===
+figure;
+plot(fGHz, S12_sq_all(1,:), 'b-', 'LineWidth', 2); hold on;
+plot(fGHz, S12_sq_all(2,:), 'r--', 'LineWidth', 2);
+xlabel('Frequency (GHz)'); ylabel('S_{12} (dB)');
+title('S_{12} vs Frequency for Square Array');
+legend('dx = 0.3\lambda', 'dx = 0.7\lambda'); grid on;
+
+%% === Plot S12 for Rectangular ===
+figure;
+plot(fGHz, S12_rect_all(1,:), 'b-', 'LineWidth', 2); hold on;
+plot(fGHz, S12_rect_all(2,:), 'r--', 'LineWidth', 2);
+xlabel('Frequency (GHz)'); ylabel('S_{12} (dB)');
+title('S_{12} vs Frequency for Rectangular Array');
+legend('dx = 0.3\lambda', 'dx = 0.7\lambda'); grid on;
